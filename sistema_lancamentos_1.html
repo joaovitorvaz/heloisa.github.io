@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema de Lançamentos — Omie</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --bg2: #181c27;
+    --bg3: #1e2336;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #e8eaf0;
+    --text2: #8b90a0;
+    --text3: #555a6a;
+    --accent: #4f7fff;
+    --accent2: #2d56cc;
+    --green: #2ecc71;
+    --green-bg: rgba(46,204,113,0.12);
+    --red: #e74c3c;
+    --red-bg: rgba(231,76,60,0.12);
+    --amber: #f39c12;
+    --amber-bg: rgba(243,156,18,0.12);
+    --radius: 10px;
+    --radius-sm: 6px;
+    --font: 'Inter', system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    min-height: 100vh;
+  }
+
+  /* LAYOUT */
+  .app { display: grid; grid-template-rows: auto 1fr; min-height: 100vh; }
+
+  header {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 15px; font-weight: 600; letter-spacing: -0.3px;
+  }
+  .logo-dot {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; color: #fff;
+  }
+
+  .steps-nav {
+    display: flex; gap: 4px;
+  }
+  .step-pill {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 20px;
+    font-size: 12px; font-weight: 500; color: var(--text2);
+    cursor: default; transition: all .2s;
+  }
+  .step-pill.active { background: rgba(79,127,255,0.15); color: var(--accent); }
+  .step-pill.done { color: var(--green); }
+  .step-pill.done .step-num { background: var(--green); color: #fff; }
+  .step-num {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--bg3); font-size: 10px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text3);
+  }
+  .step-pill.active .step-num { background: var(--accent); color: #fff; }
+
+  main { padding: 32px; max-width: 1100px; margin: 0 auto; width: 100%; }
+
+  /* CARDS */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-size: 13px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: .8px;
+    color: var(--text2); margin-bottom: 16px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card-title svg { width: 16px; height: 16px; opacity: .7; }
+
+  /* UPLOAD ZONES */
+  .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  .drop-zone {
+    border: 1.5px dashed var(--border2);
+    border-radius: var(--radius);
+    padding: 28px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all .2s;
+    position: relative;
+  }
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(79,127,255,0.06);
+  }
+  .drop-zone.loaded {
+    border-color: var(--green);
+    background: var(--green-bg);
+  }
+  .drop-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .drop-icon { font-size: 28px; margin-bottom: 8px; }
+  .drop-label { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .drop-sub { font-size: 12px; color: var(--text2); }
+  .drop-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    margin-top: 10px; padding: 4px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 600;
+    background: var(--green-bg); color: var(--green);
+  }
+
+  /* STATS */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat {
+    background: var(--bg3); border-radius: var(--radius-sm);
+    padding: 16px; text-align: center;
+  }
+  .stat-val { font-size: 22px; font-weight: 700; letter-spacing: -1px; }
+  .stat-label { font-size: 11px; color: var(--text2); margin-top: 4px; text-transform: uppercase; letter-spacing: .5px; }
+  .stat-val.blue { color: var(--accent); }
+  .stat-val.green { color: var(--green); }
+  .stat-val.red { color: var(--red); }
+  .stat-val.amber { color: var(--amber); }
+
+  /* FILTER BAR */
+  .filter-bar {
+    display: flex; gap: 10px; align-items: center;
+    margin-bottom: 14px; flex-wrap: wrap;
+  }
+  .filter-bar input[type=text], .filter-bar select {
+    background: var(--bg3); border: 1px solid var(--border2);
+    border-radius: var(--radius-sm); color: var(--text);
+    padding: 7px 12px; font-size: 13px; outline: none;
+    transition: border-color .15s;
+  }
+  .filter-bar input[type=text]:focus, .filter-bar select:focus { border-color: var(--accent); }
+  .filter-bar input[type=text] { flex: 1; min-width: 200px; }
+  .filter-bar select option { background: var(--bg2); }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead { background: var(--bg3); position: sticky; top: 0; }
+  th {
+    padding: 10px 14px; text-align: left;
+    font-size: 11px; font-weight: 600; color: var(--text2);
+    text-transform: uppercase; letter-spacing: .5px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  td {
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 9px; border-radius: 20px;
+    font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .badge.green { background: var(--green-bg); color: var(--green); }
+  .badge.red { background: var(--red-bg); color: var(--red); }
+  .badge.amber { background: var(--amber-bg); color: var(--amber); }
+  .badge.blue { background: rgba(79,127,255,0.15); color: var(--accent); }
+
+  .val-pos { color: var(--green); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .val-neg { color: var(--red); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* BUTTONS */
+  .btn {
+    padding: 9px 18px; border-radius: var(--radius-sm);
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    border: none; transition: all .15s; display: inline-flex;
+    align-items: center; gap: 7px;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-primary:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-outline {
+    background: transparent; color: var(--text2);
+    border: 1px solid var(--border2);
+  }
+  .btn-outline:hover { border-color: var(--border); color: var(--text); background: var(--bg3); }
+  .btn-success { background: var(--green); color: #fff; }
+  .btn-success:hover { filter: brightness(1.1); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+  .btn-row { display: flex; gap: 10px; align-items: center; margin-top: 20px; }
+
+  /* OMIE EXPORT */
+  .export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .export-card {
+    background: var(--bg3); border-radius: var(--radius);
+    padding: 20px; border: 1px solid var(--border);
+  }
+  .export-card h4 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  .export-card p { font-size: 12px; color: var(--text2); line-height: 1.6; margin-bottom: 14px; }
+  .export-card .count-badge {
+    font-size: 28px; font-weight: 700; color: var(--accent);
+    letter-spacing: -1px; margin-bottom: 4px;
+  }
+
+  /* CATEGORY PILLS */
+  .cat-select {
+    background: var(--bg3); border: 1px solid var(--border2);
+    color: var(--text); border-radius: 4px; font-size: 12px;
+    padding: 4px 8px; outline: none; cursor: pointer;
+  }
+  .cat-select:focus { border-color: var(--accent); }
+
+  /* TABS */
+  .tabs { display: flex; gap: 2px; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
+  .tab {
+    padding: 10px 18px; font-size: 13px; font-weight: 500;
+    color: var(--text2); cursor: pointer; border-bottom: 2px solid transparent;
+    margin-bottom: -1px; transition: all .15s;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* SECTION */
+  .section { display: none; }
+  .section.visible { display: block; }
+
+  /* PROGRESS */
+  .progress-bar {
+    height: 4px; background: var(--bg3); border-radius: 2px;
+    overflow: hidden; margin-top: 12px;
+  }
+  .progress-fill {
+    height: 100%; background: var(--accent);
+    border-radius: 2px; transition: width .3s;
+  }
+
+  /* EMPTY */
+  .empty {
+    text-align: center; padding: 48px 20px;
+    color: var(--text3);
+  }
+  .empty-icon { font-size: 36px; margin-bottom: 12px; opacity: .4; }
+  .empty p { font-size: 13px; }
+
+  /* TOOLTIP */
+  [title] { cursor: help; }
+
+  /* PAGINATION */
+  .pagination {
+    display: flex; gap: 6px; justify-content: flex-end;
+    align-items: center; margin-top: 14px; font-size: 12px;
+  }
+  .page-btn {
+    padding: 4px 10px; border-radius: 4px; cursor: pointer;
+    border: 1px solid var(--border2); background: var(--bg3);
+    color: var(--text2); font-size: 12px; transition: all .15s;
+  }
+  .page-btn:hover, .page-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .page-btn:disabled { opacity: .3; cursor: not-allowed; }
+  .page-info { color: var(--text2); padding: 0 6px; }
+
+  /* TOAST */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--bg2); border: 1px solid var(--border2);
+    border-radius: var(--radius); padding: 14px 20px;
+    font-size: 13px; font-weight: 500;
+    display: flex; align-items: center; gap: 10px;
+    transform: translateY(80px); opacity: 0;
+    transition: all .3s; z-index: 999;
+    max-width: 360px;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.success { border-color: var(--green); }
+  #toast.error { border-color: var(--red); }
+
+  .icon-check { color: var(--green); }
+  .icon-err { color: var(--red); }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* RESPONSIVE */
+  @media (max-width: 768px) {
+    .upload-grid, .export-grid, .stats-row { grid-template-columns: 1fr; }
+    main { padding: 16px; }
+    .steps-nav { display: none; }
+  }
+
+  .doc-num { font-family: 'Courier New', monospace; font-size: 12px; color: var(--text2); }
+  .nome-cell { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  select option { background: #181c27; }
+
+  .highlight-row td { background: rgba(243,156,18,0.06) !important; }
+  .cat-pending { border-color: var(--amber) !important; color: var(--amber) !important; }
+</style>
+</head>
+<body>
+<div class="app">
+
+<header>
+  <div class="logo">
+    <div class="logo-dot">L</div>
+    Lançamentos Omie
+  </div>
+  <nav class="steps-nav" id="stepsNav">
+    <div class="step-pill active" data-step="0">
+      <span class="step-num">1</span> Importar
+    </div>
+    <div class="step-pill" data-step="1">
+      <span class="step-num">2</span> Conferir
+    </div>
+    <div class="step-pill" data-step="2">
+      <span class="step-num">3</span> Exportar
+    </div>
+  </nav>
+  <div style="display:flex;gap:8px;">
+    <button class="btn btn-outline btn-sm" onclick="resetApp()">↺ Reiniciar</button>
+  </div>
+</header>
+
+<main>
+
+<!-- ═══════════════════════════════════════════ STEP 1: IMPORT ═══ -->
+<div class="section visible" id="sec-import">
+
+  <div class="card">
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      1 — Carregar arquivos
+    </div>
+    <div class="upload-grid">
+      <div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:8px;font-weight:500;">REMESSAS (planilhas .xlsx)</div>
+        <div class="drop-zone" id="dropRemessa" ondragover="doDragOver(event,'dropRemessa')" ondragleave="doDragLeave('dropRemessa')" ondrop="doDrop(event,'remessa')">
+          <input type="file" id="inputRemessa" multiple accept=".xlsx" onchange="loadRemessa(this.files)">
+          <div class="drop-icon">📋</div>
+          <div class="drop-label">Arraste as remessas aqui</div>
+          <div class="drop-sub">ou clique para selecionar • múltiplos arquivos</div>
+          <div class="drop-badge" id="remessaBadge" style="display:none">
+            <span>✓</span> <span id="remessaCount">0</span> arquivos carregados
+          </div>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:8px;font-weight:500;">EXTRATO BANCÁRIO (.ofx ou .xlsx)</div>
+        <div class="drop-zone" id="dropExtrato" ondragover="doDragOver(event,'dropExtrato')" ondragleave="doDragLeave('dropExtrato')" ondrop="doDrop(event,'extrato')">
+          <input type="file" id="inputExtrato" accept=".ofx,.xlsx,.xls" onchange="loadExtrato(this.files)">
+          <div class="drop-icon">🏦</div>
+          <div class="drop-label">Arraste o extrato aqui</div>
+          <div class="drop-sub">Stark Bank OFX ou planilha exportada</div>
+          <div class="drop-badge" id="extratoBadge" style="display:none">
+            <span>✓</span> <span id="extratoFileName"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btnProcessar" onclick="processar()" disabled>
+        ⚡ Processar e cruzar dados
+      </button>
+      <span style="font-size:12px;color:var(--text2)" id="importStatus"></span>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════ STEP 2: REVIEW ═══ -->
+<div class="section" id="sec-review">
+
+  <div class="stats-row" id="statsRow"></div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('all')">Todos os lançamentos</div>
+    <div class="tab" onclick="switchTab('sem_remessa')">⚠ Sem remessa</div>
+    <div class="tab" onclick="switchTab('taxa')">Taxas (R$ 0,03)</div>
+  </div>
+
+  <div class="card" style="padding:16px">
+    <div class="filter-bar">
+      <input type="text" id="searchInput" placeholder="🔍  Buscar por nome ou CNPJ/CPF..." oninput="applyFilters()">
+      <select id="filterData" onchange="applyFilters()">
+        <option value="">Todas as datas</option>
+        <option value="18/05/2026">18/05/2026</option>
+        <option value="19/05/2026">19/05/2026</option>
+      </select>
+      <select id="filterStatus" onchange="applyFilters()">
+        <option value="">Todos os status</option>
+        <option value="remessa">Na remessa</option>
+        <option value="sem_remessa">Sem remessa</option>
+        <option value="taxa">Taxa bancária</option>
+      </select>
+      <select id="filterCategoria" onchange="applyFilters()">
+        <option value="">Todas as categorias</option>
+        <option value="Saída Indevida de Recursos">Saída Indevida de Recursos</option>
+        <option value="Tarifas Bancárias">Tarifas Bancárias</option>
+        <option value="— Selecione —">Sem categoria (pendente)</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table id="mainTable">
+        <thead>
+          <tr>
+            <th style="width:40px">#</th>
+            <th>Nome</th>
+            <th>CNPJ / CPF</th>
+            <th>Data</th>
+            <th>Valor</th>
+            <th>Status</th>
+            <th>Categoria</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr><td colspan="7"><div class="empty"><div class="empty-icon">📂</div><p>Carregue os arquivos para começar</p></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination" id="paginationRow"></div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="goToExport()">
+      Ir para exportação →
+    </button>
+    <button class="btn btn-outline" onclick="goToImport()">
+      ← Voltar
+    </button>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════ STEP 3: EXPORT ═══ -->
+<div class="section" id="sec-export">
+
+  <div class="stats-row" id="statsRowExport"></div>
+
+  <div class="export-grid" style="margin-bottom:20px">
+
+    <div class="export-card">
+      <h4>📥 Importação de Fornecedores</h4>
+      <p>Planilha no formato Omie para cadastrar todos os fornecedores da remessa. Campos: Razão Social, CNPJ/CPF, Tipo Pessoa.</p>
+      <div class="count-badge" id="expFornCount">0</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:14px">fornecedores para cadastrar</div>
+      <button class="btn btn-primary btn-sm" onclick="exportFornecedores()">
+        ⬇ Baixar fornecedores.xlsx
+      </button>
+    </div>
+
+    <div class="export-card">
+      <h4>💸 Contas a Pagar — Remessa</h4>
+      <p>Todos os lançamentos da remessa com categoria <strong>Saída Indevida de Recursos</strong>. Pronto para importar no Omie.</p>
+      <div class="count-badge" id="expContasCount">0</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:14px">lançamentos para importar</div>
+      <button class="btn btn-primary btn-sm" onclick="exportContasPagar()">
+        ⬇ Baixar contas_pagar.xlsx
+      </button>
+    </div>
+
+    <div class="export-card">
+      <h4>🏦 Tarifas Bancárias — Consolidado</h4>
+      <p>1 lançamento por dia consolidando todas as tarifas de R$ 0,03. Fornecedor: Stark Bank. Categoria: <strong>Tarifas Bancárias</strong>.</p>
+      <div class="count-badge" id="expTarifaCount" style="color:var(--accent)">0</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:14px">dia(s) com tarifa</div>
+      <button class="btn btn-primary btn-sm" onclick="exportTarifas()">
+        ⬇ Baixar tarifas_bancarias.xlsx
+      </button>
+    </div>
+
+    <div class="export-card">
+      <h4>⚠ Sem Remessa — Classificação Manual</h4>
+      <p>Defina a categoria de cada lançamento na aba <strong>⚠ Sem remessa</strong> antes de exportar. Campos em laranja indicam pendência.</p>
+      <div class="count-badge" id="expSemRemessaCount" style="color:var(--amber)">0</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:14px">lançamentos para classificar</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-outline btn-sm" onclick="switchTabAndGo()">
+          ✏ Ir classificar
+        </button>
+        <button class="btn btn-outline btn-sm" onclick="exportSemRemessa()">
+          ⬇ Exportar sem_remessa.xlsx
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="card">
+    <div class="card-title">📋 Passo a passo no Omie</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <div style="min-width:26px;height:26px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;margin-top:1px">1</div>
+          <div>
+            <div style="font-size:13px;font-weight:600">Cadastrar fornecedores</div>
+            <div style="font-size:12px;color:var(--text2);margin-top:3px;line-height:1.5">Omie → Cadastros → Clientes e Fornecedores → Importar → suba <strong>fornecedores.xlsx</strong></div>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <div style="min-width:26px;height:26px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;margin-top:1px">2</div>
+          <div>
+            <div style="font-size:13px;font-weight:600">Importar contas a pagar — remessa</div>
+            <div style="font-size:12px;color:var(--text2);margin-top:3px;line-height:1.5">Omie → Finanças → Contas a Pagar → Importar → suba <strong>contas_pagar.xlsx</strong> · Categoria: Saída Indevida de Recursos</div>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <div style="min-width:26px;height:26px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;margin-top:1px">3</div>
+          <div>
+            <div style="font-size:13px;font-weight:600">Importar tarifas consolidadas</div>
+            <div style="font-size:12px;color:var(--text2);margin-top:3px;line-height:1.5">Importe <strong>tarifas_bancarias.xlsx</strong> — 1 linha por dia com o total das taxas de R$ 0,03 · Categoria: Tarifas Bancárias</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <div style="min-width:26px;height:26px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;margin-top:1px">4</div>
+          <div>
+            <div style="font-size:13px;font-weight:600">Baixa em lote + lançamentos manuais</div>
+            <div style="font-size:12px;color:var(--text2);margin-top:3px;line-height:1.5">Contas a Pagar → selecione todos → <strong>Baixar em lote</strong> → Stark Bank. Depois lance os itens de <strong>sem_remessa.xlsx</strong> manualmente.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-outline" onclick="goToReview()">← Voltar para conferência</button>
+  </div>
+
+</div>
+
+</main>
+</div>
+
+<!-- TOAST -->
+<div id="toast"><span id="toastIcon"></span><span id="toastMsg"></span></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════
+const state = {
+  remessaFiles: [],
+  extratoFile: null,
+  remessaData: [],   // {valor, nome, doc}
+  extratoData: [],   // {nome, doc, data, valor, valorAbs, tipo}
+  lancamentos: [],   // merged
+  filtered: [],
+  currentTab: 'all',
+  page: 1,
+  pageSize: 50
+};
+
+const CATEGORIAS_SEM_REMESSA = [
+  '— Selecione —',
+  'Despesas Administrativas',
+  'Despesas com Pessoal',
+  'Serviços de TI',
+  'Serviços Profissionais',
+  'Construção / Materiais',
+  'Alimentação / Eventos',
+  'Taxas Bancárias',
+  'Investimentos',
+  'Outros'
+];
+
+// ═══════════════════════════════════════════════════════════
+// DRAG & DROP
+// ═══════════════════════════════════════════════════════════
+function doDragOver(e, id) {
+  e.preventDefault();
+  document.getElementById(id).classList.add('dragover');
+}
+function doDragLeave(id) {
+  document.getElementById(id).classList.remove('dragover');
+}
+function doDrop(e, type) {
+  e.preventDefault();
+  const id = type === 'remessa' ? 'dropRemessa' : 'dropExtrato';
+  document.getElementById(id).classList.remove('dragover');
+  const files = e.dataTransfer.files;
+  if (type === 'remessa') loadRemessa(files);
+  else loadExtrato(files);
+}
+
+// ═══════════════════════════════════════════════════════════
+// FILE LOADING
+// ═══════════════════════════════════════════════════════════
+function loadRemessa(files) {
+  state.remessaFiles = Array.from(files).filter(f => f.name.endsWith('.xlsx'));
+  if (!state.remessaFiles.length) { toast('Nenhum .xlsx encontrado nas remessas', 'error'); return; }
+
+  const promises = state.remessaFiles.map(f => readXlsx(f));
+  Promise.all(promises).then(results => {
+    state.remessaData = [];
+    results.forEach(rows => {
+      rows.forEach(r => {
+        const val = parseValor(r['Valor'] || r['valor'] || '');
+        const nome = (r['Nome'] || r['nome'] || r['Descrição'] || '').toString().trim();
+        const doc = (r['CNPJ/CPF'] || r['cnpj_cpf'] || '').toString().trim();
+        if (!isNaN(val) && val > 0) state.remessaData.push({ valor: val, nome, doc });
+      });
+    });
+    document.getElementById('remessaCount').textContent = state.remessaFiles.length;
+    document.getElementById('remessaBadge').style.display = 'inline-flex';
+    document.getElementById('dropRemessa').classList.add('loaded');
+    checkReady();
+    toast(`${state.remessaData.length} lançamentos carregados de ${state.remessaFiles.length} remessa(s)`, 'success');
+  });
+}
+
+function loadExtrato(files) {
+  const file = files[0];
+  if (!file) return;
+  state.extratoFile = file;
+
+  if (file.name.toLowerCase().endsWith('.ofx')) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      parseOfx(e.target.result);
+      document.getElementById('extratoFileName').textContent = file.name;
+      document.getElementById('extratoBadge').style.display = 'inline-flex';
+      document.getElementById('dropExtrato').classList.add('loaded');
+      checkReady();
+      toast(`Extrato OFX carregado: ${state.extratoData.length} movimentos`, 'success');
+    };
+    reader.readAsText(file, 'latin1');
+  } else {
+    readXlsx(file).then(rows => {
+      parseExtratoXlsx(rows);
+      document.getElementById('extratoFileName').textContent = file.name;
+      document.getElementById('extratoBadge').style.display = 'inline-flex';
+      document.getElementById('dropExtrato').classList.add('loaded');
+      checkReady();
+      toast(`Extrato XLSX carregado: ${state.extratoData.length} movimentos`, 'success');
+    });
+  }
+}
+
+function readXlsx(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      resolve(XLSX.utils.sheet_to_json(ws, { defval: '' }));
+    };
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+function parseValor(raw) {
+  const s = String(raw).replace(/[R$\s]/g, '').replace(/\./g, '').replace(',', '.');
+  return Math.round(parseFloat(s) * 100) / 100;
+}
+
+function parseOfx(text) {
+  state.extratoData = [];
+  const txns = text.match(/<STMTTRN>([\s\S]*?)<\/STMTTRN>/g) || [];
+  txns.forEach(t => {
+    const get = tag => { const m = t.match(new RegExp(`<${tag}>([^<]*)`)); return m ? m[1].trim() : ''; };
+    const tipo = get('TRNTYPE');
+    const dt = get('DTPOSTED');
+    const amt = parseFloat(get('TRNAMT')) || 0;
+    const memo = get('MEMO');
+
+    const docMatch = memo.match(/\(([^)]+)\)\s*$/);
+    const doc = docMatch ? docMatch[1] : '';
+    let nome = docMatch ? memo.slice(0, docMatch.index).trim() : memo;
+    nome = nome.replace(/^\d[\d.\s]+\s+/, '').trim();
+
+    const d = dt.slice(0,8);
+    const data = `${d.slice(6,8)}/${d.slice(4,6)}/${d.slice(0,4)}`;
+
+    state.extratoData.push({ nome, doc, data, valor: Math.round(amt*100)/100, valorAbs: Math.round(Math.abs(amt)*100)/100, tipo });
+  });
+}
+
+function parseExtratoXlsx(rows) {
+  state.extratoData = [];
+  rows.forEach(r => {
+    const nome = (r['Nome'] || r['nome'] || '').toString().trim();
+    const doc = (r['Documento'] || r['CNPJ/CPF'] || '').toString().trim();
+    const data = (r['Data'] || r['data'] || '').toString().trim();
+    const val = parseValor(r['Valor'] || r['valor'] || 0);
+    state.extratoData.push({ nome, doc, data, valor: val, valorAbs: Math.abs(val), tipo: val < 0 ? 'PAYMENT' : 'CREDIT' });
+  });
+}
+
+function checkReady() {
+  const ready = state.remessaData.length > 0 && state.extratoData.length > 0;
+  document.getElementById('btnProcessar').disabled = !ready;
+  if (ready) document.getElementById('importStatus').textContent = `✓ Pronto para processar`;
+}
+
+// ═══════════════════════════════════════════════════════════
+// PROCESSING
+// ═══════════════════════════════════════════════════════════
+function processar() {
+  document.getElementById('importStatus').textContent = 'Processando...';
+
+  const remessaCounter = {};
+  state.remessaData.forEach(r => {
+    const k = r.valor.toFixed(2);
+    remessaCounter[k] = (remessaCounter[k] || 0) + 1;
+  });
+
+  state.lancamentos = [];
+
+  state.extratoData.forEach((item, idx) => {
+    let status, categoria;
+
+    if (item.tipo === 'FEE') {
+      status = 'taxa';
+      categoria = 'Tarifas Bancárias';
+    } else if (item.tipo === 'CREDIT') {
+      status = 'credito';
+      categoria = 'Receita / Crédito';
+    } else {
+      const k = item.valorAbs.toFixed(2);
+      if (remessaCounter[k] && remessaCounter[k] > 0) {
+        remessaCounter[k]--;
+        status = 'remessa';
+        categoria = 'Saída Indevida de Recursos';
+      } else {
+        status = 'sem_remessa';
+        categoria = '— Selecione —';
+      }
+    }
+
+    state.lancamentos.push({ ...item, status, categoria, id: idx });
+  });
+
+  showSection('sec-review');
+  updateSteps(1);
+  renderStats();
+  applyFilters();
+  updateExportCounts();
+  toast('Cruzamento concluído com sucesso!', 'success');
+}
+
+
+// ═══════════════════════════════════════════════════════════
+// STATS
+// ═══════════════════════════════════════════════════════════
+function renderStats() {
+  const pagamentos = state.lancamentos.filter(l => l.tipo === 'PAYMENT');
+  const remessa = state.lancamentos.filter(l => l.status === 'remessa');
+  const semRemessa = state.lancamentos.filter(l => l.status === 'sem_remessa');
+  const pendentes = semRemessa.filter(l => l.categoria === '— Selecione —');
+
+  const totalSem = semRemessa.reduce((s, l) => s + l.valorAbs, 0);
+
+  document.getElementById('statsRow').innerHTML = `
+    <div class="stat"><div class="stat-val blue">${pagamentos.length}</div><div class="stat-label">Pagamentos</div></div>
+    <div class="stat"><div class="stat-val green">${remessa.length}</div><div class="stat-label">Na remessa</div></div>
+    <div class="stat"><div class="stat-val red">${semRemessa.length}</div><div class="stat-label">Sem remessa</div></div>
+    <div class="stat"><div class="stat-val amber">${pendentes.length > 0 ? pendentes.length + ' pendente(s)' : '✓ Todos categorizados'}</div><div class="stat-label">Classificação manual</div></div>
+  `;
+}
+
+// ═══════════════════════════════════════════════════════════
+// FILTERS & TABLE
+// ═══════════════════════════════════════════════════════════
+function switchTab(tab) {
+  state.currentTab = tab;
+  state.page = 1;
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', ['all','sem_remessa','taxa'][i] === tab);
+  });
+  applyFilters();
+}
+
+function applyFilters() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const fData = document.getElementById('filterData').value;
+  const fStatus = document.getElementById('filterStatus').value;
+  const fCat = document.getElementById('filterCategoria').value;
+
+  state.filtered = state.lancamentos.filter(l => {
+    if (state.currentTab === 'sem_remessa' && l.status !== 'sem_remessa') return false;
+    if (state.currentTab === 'taxa' && l.status !== 'taxa') return false;
+    if (fData && l.data !== fData) return false;
+    if (fStatus && l.status !== fStatus) return false;
+    if (fCat && l.categoria !== fCat) return false;
+    if (q && !l.nome.toLowerCase().includes(q) && !l.doc.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  state.page = 1;
+  renderTable();
+}
+
+function renderTable() {
+  const start = (state.page - 1) * state.pageSize;
+  const pageData = state.filtered.slice(start, start + state.pageSize);
+  const tbody = document.getElementById('tableBody');
+
+  if (!pageData.length) {
+    tbody.innerHTML = `<tr><td colspan="7"><div class="empty"><div class="empty-icon">🔍</div><p>Nenhum lançamento encontrado</p></div></td></tr>`;
+    document.getElementById('paginationRow').innerHTML = '';
+    return;
+  }
+
+  tbody.innerHTML = pageData.map((l, i) => {
+    const badge = statusBadge(l.status);
+    const valClass = l.valor >= 0 ? 'val-pos' : 'val-neg';
+    const valStr = l.valor >= 0 ? `+ R$ ${fmtVal(l.valor)}` : `- R$ ${fmtVal(l.valorAbs)}`;
+
+    let catCell;
+    if (l.status === 'sem_remessa') {
+      const opts = CATEGORIAS_SEM_REMESSA.map(c => `<option${c===l.categoria?' selected':''}>${c}</option>`).join('');
+      const needSel = l.categoria === '— Selecione —';
+      catCell = `<select class="cat-select${needSel?' cat-pending':''}" onchange="updateCat(${l.id},this.value)">${opts}</select>`;
+    } else if (l.status === 'remessa') {
+      catCell = `<span style="font-size:12px;color:var(--text2)">${l.categoria}</span>`;
+    } else if (l.status === 'taxa') {
+      catCell = `<span style="font-size:12px;color:var(--text2)">${l.categoria}</span>`;
+    } else {
+      catCell = `<span style="font-size:12px;color:var(--text2)">${l.categoria}</span>`;
+    }
+
+    const rowClass = l.status === 'sem_remessa' ? 'highlight-row' : '';
+
+    return `<tr class="${rowClass}">
+      <td style="color:var(--text3);font-size:11px">${start+i+1}</td>
+      <td class="nome-cell" title="${l.nome}">${l.nome || '—'}</td>
+      <td><span class="doc-num">${l.doc || '—'}</span></td>
+      <td style="white-space:nowrap">${l.data}</td>
+      <td class="${valClass}" style="white-space:nowrap">${valStr}</td>
+      <td>${badge}</td>
+      <td>${catCell}</td>
+    </tr>`;
+  }).join('');
+
+  renderPagination();
+}
+
+function statusBadge(s) {
+  const map = {
+    remessa: ['green','✓ Na remessa'],
+    sem_remessa: ['amber','⚠ Sem remessa'],
+    taxa: ['blue','Taxa bancária'],
+    credito: ['green','Crédito'],
+  };
+  const [cls, lbl] = map[s] || ['blue', s];
+  return `<span class="badge ${cls}">${lbl}</span>`;
+}
+
+function updateCat(id, val) {
+  const item = state.lancamentos.find(l => l.id === id);
+  if (item) {
+    item.categoria = val;
+    renderStats();
+  }
+}
+
+function renderPagination() {
+  const total = state.filtered.length;
+  const pages = Math.ceil(total / state.pageSize);
+  if (pages <= 1) { document.getElementById('paginationRow').innerHTML = ''; return; }
+
+  let html = `<span class="page-info">${total} lançamentos</span>`;
+  html += `<button class="page-btn" onclick="goPage(${state.page-1})" ${state.page===1?'disabled':''}>‹</button>`;
+  for (let p = Math.max(1,state.page-2); p <= Math.min(pages,state.page+2); p++) {
+    html += `<button class="page-btn${p===state.page?' active':''}" onclick="goPage(${p})">${p}</button>`;
+  }
+  html += `<button class="page-btn" onclick="goPage(${state.page+1})" ${state.page===pages?'disabled':''}>›</button>`;
+  document.getElementById('paginationRow').innerHTML = html;
+}
+
+function goPage(p) {
+  state.page = p;
+  renderTable();
+  document.querySelector('.table-wrap').scrollTop = 0;
+}
+
+// ═══════════════════════════════════════════════════════════
+// EXPORT
+// ═══════════════════════════════════════════════════════════
+function updateExportCounts() {
+  const pagamentos = state.lancamentos.filter(l => l.status === 'remessa');
+  const semRemessa = state.lancamentos.filter(l => l.status === 'sem_remessa');
+  const taxas = state.lancamentos.filter(l => l.status === 'taxa');
+  const docs = new Set(pagamentos.map(l => l.doc).filter(Boolean));
+
+  // Count distinct days with tarifas
+  const diasTarifa = new Set(taxas.map(l => l.data)).size;
+  const totalTarifa = taxas.reduce((s,l) => s+l.valorAbs, 0);
+
+  document.getElementById('expFornCount').textContent = docs.size;
+  document.getElementById('expContasCount').textContent = pagamentos.length;
+  document.getElementById('expTarifaCount').textContent = diasTarifa;
+  document.getElementById('expSemRemessaCount').textContent = semRemessa.length;
+
+  const pagTot = pagamentos.reduce((s,l) => s+l.valorAbs, 0);
+  const semTot = semRemessa.reduce((s,l) => s+l.valorAbs, 0);
+  document.getElementById('statsRowExport').innerHTML = `
+    <div class="stat"><div class="stat-val blue">${pagamentos.length}</div><div class="stat-label">Lançamentos remessa</div></div>
+    <div class="stat"><div class="stat-val green">R$ ${fmtVal(pagTot)}</div><div class="stat-label">Total remessa</div></div>
+    <div class="stat"><div class="stat-val red">${semRemessa.length}</div><div class="stat-label">Sem remessa</div></div>
+    <div class="stat"><div class="stat-val amber">R$ ${fmtVal(semTot)}</div><div class="stat-label">Total sem remessa</div></div>
+  `;
+}
+
+function switchTabAndGo() {
+  goToReview();
+  switchTab('sem_remessa');
+}
+
+function exportFornecedores() {
+  const pagamentos = state.lancamentos.filter(l => l.status === 'remessa');
+  const seen = new Set();
+  const rows = [];
+  pagamentos.forEach(l => {
+    if (l.doc && !seen.has(l.doc)) {
+      seen.add(l.doc);
+      const pj = l.doc.includes('/');
+      rows.push({
+        'Razão Social / Nome': l.nome,
+        'CNPJ/CPF': l.doc,
+        'Tipo Pessoa': pj ? 'Jurídica' : 'Física',
+        'Banco': 'Stark Bank S.A.'
+      });
+    }
+  });
+  downloadXlsx(rows, 'fornecedores_omie.xlsx');
+  toast(`${rows.length} fornecedores exportados`, 'success');
+}
+
+function exportContasPagar() {
+  const rows = state.lancamentos
+    .filter(l => l.status === 'remessa')
+    .map(l => ({
+      'Nome do Fornecedor': l.nome,
+      'CNPJ/CPF': l.doc,
+      'Valor': l.valorAbs,
+      'Data de Vencimento': l.data,
+      'Data de Competência': l.data,
+      'Data de Pagamento': l.data,
+      'Categoria': 'Saída Indevida de Recursos',
+      'Conta Corrente': 'Stark Bank S.A.',
+      'Observação': 'Importado via sistema - Pix'
+    }));
+  downloadXlsx(rows, 'contas_pagar_omie.xlsx');
+  toast(`${rows.length} lançamentos exportados`, 'success');
+}
+
+function exportTarifas() {
+  // Consolidar tarifas por dia — 1 lançamento por data
+  const taxas = state.lancamentos.filter(l => l.status === 'taxa');
+  const porDia = {};
+  taxas.forEach(l => {
+    porDia[l.data] = (porDia[l.data] || 0) + l.valorAbs;
+  });
+  const rows = Object.entries(porDia).sort().map(([data, total]) => ({
+    'Nome do Fornecedor': 'Stark Bank S.A.',
+    'CNPJ/CPF': '20.018.183/0001-80',
+    'Valor': Math.round(total * 100) / 100,
+    'Data de Vencimento': data,
+    'Data de Competência': data,
+    'Data de Pagamento': data,
+    'Categoria': 'Tarifas Bancárias',
+    'Conta Corrente': 'Stark Bank S.A.',
+    'Observação': `Consolidado de tarifas Pix do dia ${data}`
+  }));
+  downloadXlsx(rows, 'tarifas_bancarias_omie.xlsx');
+  toast(`${rows.length} lançamento(s) de tarifa exportado(s) — 1 por dia`, 'success');
+}
+
+function exportSemRemessa() {
+  const pendentes = state.lancamentos.filter(l => l.status === 'sem_remessa' && l.categoria === '— Selecione —');
+  if (pendentes.length > 0) {
+    if (!confirm(`Atenção: ${pendentes.length} lançamento(s) ainda sem categoria definida.\nDeseja exportar mesmo assim?`)) return;
+  }
+  const rows = state.lancamentos
+    .filter(l => l.status === 'sem_remessa')
+    .map(l => ({
+      'Nome do Fornecedor': l.nome,
+      'CNPJ/CPF': l.doc,
+      'Valor': l.valorAbs,
+      'Data de Vencimento': l.data,
+      'Data de Competência': l.data,
+      'Data de Pagamento': l.data,
+      'Categoria': l.categoria === '— Selecione —' ? 'A DEFINIR' : l.categoria,
+      'Conta Corrente': 'Stark Bank S.A.',
+      'Observação': 'Lançamento manual — não consta nas remessas'
+    }));
+  downloadXlsx(rows, 'sem_remessa_omie.xlsx');
+  toast(`${rows.length} lançamentos exportados`, 'success');
+}
+
+function exportCompleto() {
+  const rows = state.lancamentos.map(l => ({
+    'Nome': l.nome,
+    'CNPJ/CPF': l.doc,
+    'Data': l.data,
+    'Valor': l.valor,
+    'Tipo': l.tipo,
+    'Status Conciliação': l.status === 'remessa' ? 'Na remessa' : l.status === 'sem_remessa' ? 'Sem remessa' : l.status === 'taxa' ? 'Tarifa bancária' : 'Crédito',
+    'Categoria': l.categoria,
+    'Banco': 'Stark Bank S.A.'
+  }));
+  downloadXlsx(rows, 'extrato_completo_organizado.xlsx');
+  toast(`${rows.length} lançamentos exportados`, 'success');
+}
+
+function downloadXlsx(data, filename) {
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Dados');
+  XLSX.writeFile(wb, filename);
+}
+
+// ═══════════════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════════════
+function showSection(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('visible'));
+  document.getElementById(id).classList.add('visible');
+}
+function updateSteps(active) {
+  document.querySelectorAll('.step-pill').forEach((p, i) => {
+    p.classList.remove('active','done');
+    if (i < active) p.classList.add('done');
+    else if (i === active) p.classList.add('active');
+  });
+}
+function goToImport() { showSection('sec-import'); updateSteps(0); }
+function goToReview() { showSection('sec-review'); updateSteps(1); }
+function goToExport() {
+  updateExportCounts();
+  showSection('sec-export');
+  updateSteps(2);
+}
+
+function resetApp() {
+  if (!confirm('Reiniciar o sistema? Todos os dados carregados serão perdidos.')) return;
+  Object.assign(state, {
+    remessaFiles:[], extratoFile:null,
+    remessaData:[], extratoData:[], lancamentos:[], filtered:[],
+    currentTab:'all', page:1
+  });
+  document.getElementById('dropRemessa').classList.remove('loaded');
+  document.getElementById('dropExtrato').classList.remove('loaded');
+  document.getElementById('remessaBadge').style.display = 'none';
+  document.getElementById('extratoBadge').style.display = 'none';
+  document.getElementById('btnProcessar').disabled = true;
+  document.getElementById('importStatus').textContent = '';
+  goToImport();
+  updateSteps(0);
+}
+
+// ═══════════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════════
+function fmtVal(v) {
+  return Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+let toastTimer;
+function toast(msg, type = 'success') {
+  const el = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  document.getElementById('toastIcon').textContent = type === 'success' ? '✓' : '✗';
+  el.className = `show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ''; }, 3500);
+}
+</script>
+</body>
+</html>
